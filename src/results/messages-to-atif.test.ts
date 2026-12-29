@@ -282,4 +282,89 @@ describe("messagesToAtif", () => {
     assertSuccess(parsed);
     expect(parsed.success).toEqual(trajectory);
   });
+
+  it("records served model and provider without flagging divergence when they match", () => {
+    const trajectory = messagesToAtif({
+      model: "openai/gpt-4o-mini",
+      messages: [
+        { role: "user", content: "Question" },
+        {
+          role: "assistant",
+          content: "Answer",
+          model: "openai/gpt-4o-mini",
+          provider: "OpenAI",
+        },
+      ],
+    });
+    assert(trajectory !== null);
+    expect(trajectory.agent.model_name).toBe("openai/gpt-4o-mini");
+    expect(trajectory.agent.extra).toEqual({
+      requested_model: "openai/gpt-4o-mini",
+      served_model: "openai/gpt-4o-mini",
+      served_models: ["openai/gpt-4o-mini"],
+      served_provider: "OpenAI",
+      served_providers: ["OpenAI"],
+      model_diverged: false,
+    });
+    expect(trajectory.steps[1]?.model_name).toBe("openai/gpt-4o-mini");
+    expect(trajectory.steps[1]?.extra?.["provider"]).toBe("OpenAI");
+  });
+
+  it("flags run-level model divergence when a fallback model serves the response", () => {
+    const trajectory = messagesToAtif({
+      model: "openai/gpt-4o-mini",
+      messages: [
+        { role: "user", content: "Question" },
+        {
+          role: "assistant",
+          content: "Answer",
+          model: "anthropic/claude-3.5-haiku",
+          provider: "Anthropic",
+        },
+      ],
+    });
+    assert(trajectory !== null);
+    expect(trajectory.agent.model_name).toBe("openai/gpt-4o-mini");
+    expect(trajectory.agent.extra).toEqual({
+      requested_model: "openai/gpt-4o-mini",
+      served_model: "anthropic/claude-3.5-haiku",
+      served_models: ["anthropic/claude-3.5-haiku"],
+      served_provider: "Anthropic",
+      served_providers: ["Anthropic"],
+      model_diverged: true,
+    });
+    expect(trajectory.steps[1]?.model_name).toBe("anthropic/claude-3.5-haiku");
+    expect(trajectory.steps[1]?.extra?.["provider"]).toBe("Anthropic");
+  });
+
+  it("records all distinct served models and providers across multi-turn fallback", () => {
+    const trajectory = messagesToAtif({
+      model: "openai/gpt-4o-mini",
+      messages: [
+        { role: "user", content: "Turn 1" },
+        {
+          role: "assistant",
+          content: "First",
+          model: "openai/gpt-4o-mini",
+          provider: "OpenAI",
+        },
+        { role: "user", content: "Turn 2" },
+        {
+          role: "assistant",
+          content: "Second",
+          model: "openai/gpt-4.1-mini",
+          provider: "Azure",
+        },
+      ],
+    });
+    assert(trajectory !== null);
+    expect(trajectory.agent.extra).toEqual({
+      requested_model: "openai/gpt-4o-mini",
+      served_models: ["openai/gpt-4o-mini", "openai/gpt-4.1-mini"],
+      served_providers: ["OpenAI", "Azure"],
+      model_diverged: true,
+    });
+    const parsed = parseSchema(AtifTrajectorySchema, trajectory);
+    assertSuccess(parsed);
+  });
 });

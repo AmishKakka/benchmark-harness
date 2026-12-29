@@ -48,20 +48,53 @@ export function messagesToAtif(input: {
   }
 
   const steps: AtifStepDraft[] = [];
+  const servedModels: string[] = [];
+  const servedProviders: string[] = [];
   for (const message of input.messages) {
     if (message.role === MessageRole.Tool) {
       appendToolObservation(steps, message);
       continue;
     }
+    if (message.role === MessageRole.Assistant) {
+      if (
+        message.model !== undefined &&
+        !servedModels.includes(message.model)
+      ) {
+        servedModels.push(message.model);
+      }
+      if (
+        message.provider !== undefined &&
+        !servedProviders.includes(message.provider)
+      ) {
+        servedProviders.push(message.provider);
+      }
+    }
     steps.push(messageToStep(message, steps.length + 1));
   }
+  const agentExtra =
+    servedModels.length > 0 || servedProviders.length > 0
+      ? definedValues({
+          requested_model: input.model,
+          served_model: servedModels.length === 1 ? servedModels[0] : undefined,
+          served_models: servedModels.length > 0 ? servedModels : undefined,
+          served_provider:
+            servedProviders.length === 1 ? servedProviders[0] : undefined,
+          served_providers:
+            servedProviders.length > 0 ? servedProviders : undefined,
+          model_diverged:
+            servedModels.length > 0
+              ? servedModels.some((model) => model !== input.model)
+              : undefined,
+        })
+      : undefined;
   const trajectory = definedValues({
     schema_version: ATIF_SCHEMA_VERSION,
-    agent: {
+    agent: definedValues({
       name: RESULT_WRITER,
       version: String(RESULT_FORMAT_VERSION),
       model_name: input.model,
-    },
+      extra: agentExtra,
+    }),
     steps,
     extra:
       input.scorerTrajectory === undefined
@@ -123,6 +156,10 @@ function messageToStep(message: ModelMessage, stepId: number): AtifStepDraft {
     ...(message.citations !== undefined &&
       message.citations.length > 0 && {
         citations: message.citations.map(citationToPojo),
+      }),
+    ...(message.role === MessageRole.Assistant &&
+      message.provider !== undefined && {
+        provider: message.provider,
       }),
   });
   const common: Omit<AtifStepDraft, "source"> = {

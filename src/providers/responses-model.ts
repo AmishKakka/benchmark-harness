@@ -82,6 +82,8 @@ export interface ResponsesTurn {
     readonly arguments: string;
   }[];
   readonly text: string;
+  readonly model?: string;
+  readonly provider?: string;
   readonly usage?: ModelUsage;
   readonly generationTimeMs: number;
 }
@@ -349,6 +351,8 @@ function toResponsesTurn(
     outputItems,
     functionCalls,
     text: extractMessageText(outputItems),
+    model: result.model ?? undefined,
+    provider: result.provider ?? undefined,
     usage,
     generationTimeMs,
   });

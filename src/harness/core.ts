@@ -85,6 +85,7 @@ export const ModelMessageSchema = z
       .optional(),
     citations: z.array(CitationSchema).readonly().optional(),
     model: z.string().optional(),
+    provider: z.string().optional(),
   })
   .readonly();
 

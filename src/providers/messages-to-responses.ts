@@ -120,6 +120,8 @@ export function responsesTurnToModelOutput(turn: ResponsesTurn): ModelOutput {
       content: turn.text,
       ...reasoning,
       ...definedValues({
+        model: turn.model,
+        provider: turn.provider,
         toolCalls:
           turn.functionCalls.length > 0
             ? turn.functionCalls.map((call) => ({

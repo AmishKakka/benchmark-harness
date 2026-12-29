@@ -201,4 +201,22 @@ describe("messages-to-responses", () => {
     expect(output.message).not.toHaveProperty("reasoning");
     expect(output.message).not.toHaveProperty("reasoningDetails");
   });
+
+  it("preserves served model and provider on the assistant message", () => {
+    const output = responsesTurnToModelOutput({
+      text: "Answer: B",
+      model: "anthropic/claude-3.5-haiku",
+      provider: "Anthropic",
+      outputItems: [
+        {
+          type: "message",
+          content: [{ type: "output_text", text: "Answer: B" }],
+        },
+      ],
+      functionCalls: [],
+      generationTimeMs: 7,
+    });
+    expect(output.message.model).toBe("anthropic/claude-3.5-haiku");
+    expect(output.message.provider).toBe("Anthropic");
+  });
 });

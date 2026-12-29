@@ -620,6 +620,12 @@ function messageToPojo(msg: ModelMessage): Record<string, unknown> {
   if (msg.toolCallId !== undefined) {
     pojo["tool_call_id"] = msg.toolCallId;
   }
+  if (msg.model !== undefined) {
+    pojo["model"] = msg.model;
+  }
+  if (msg.provider !== undefined) {
+    pojo["provider"] = msg.provider;
+  }
   return pojo;
 }
 
